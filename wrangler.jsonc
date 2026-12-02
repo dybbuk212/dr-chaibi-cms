@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dr-chaibi-cms",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [{"binding": "DB", "database_name": "dermatologue-tanger-cms", "database_id": "d75dbd55-5942-4fac-a77d-54d4e19da042", "migrations_dir": "migrations"}],
+  "vars": {
+    "SITE_URL": "https://dermatologue-tanger.com",
+    "NOTIFICATIONS_ENABLED": "false",
+    "BOOKING_ENABLED": "true",
+    "TURNSTILE_SITE_KEY": "false",
+    "LEGAL_READY": "false"
+  }
+}

@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {onRequest} from '../functions/api/[[path]].js';
+import {checkOrigin,escapeHTML,readBody,permit} from '../functions/_lib/security.js';
+const env={DB:{},SITE_URL:'https://dermatologue-tanger.com'};
+const run=(route,method='GET',body,extra={},headers={})=>onRequest({request:new Request(env.SITE_URL+'/api/'+route,{method,headers,body:body===undefined?undefined:JSON.stringify(body)}),env:{...env,...extra},waitUntil(){}});
+test('Booking is disabled by default',async()=>{const r=await run('config');assert.equal((await r.json()).bookingEnabled,false);});
+test('Cross-origin booking rejected',async()=>{const r=await run('appointments','POST',{}, {},{'Origin':'https://attacker.example','Content-Type':'application/json'});assert.equal(r.status,403);});
+test('Same-origin disabled booking fails closed',async()=>{const r=await run('appointments','POST',{}, {},{'Origin':env.SITE_URL,'Content-Type':'application/json'});assert.equal(r.status,503);});
+test('Admin without Access configuration is unavailable',async()=>{const r=await run('admin/appointments');assert.equal(r.status,503);});
+test('Admin rejects missing signed identity even with supplied user email',async()=>{const r=await run('admin/appointments','GET',undefined,{CF_ACCESS_ISSUER:'https://cabinet.cloudflareaccess.com',CF_ACCESS_AUD:'configured-aud'},{'Cf-Access-Authenticated-User-Email':'doctor@example.com'});assert.equal(r.status,401);});
+test('Origin alone is insufficient for authentication',async()=>{const r=await run('admin/articles','POST',{}, {CF_ACCESS_ISSUER:'https://cabinet.cloudflareaccess.com',CF_ACCESS_AUD:'configured-aud'},{'Origin':env.SITE_URL,'Content-Type':'application/json'});assert.equal(r.status,401);});
+test('Roles prevent secretary publication and moderator patient access',()=>{assert.throws(()=>permit({role:'secretary'},['moderator']));assert.throws(()=>permit({role:'moderator'},['doctor','secretary']));});
+test('Plain article text is escaped',()=>{assert.equal(escapeHTML('<script>"&\'</script>'),'&lt;script&gt;&quot;&amp;&#39;&lt;/script&gt;');});
+test('Oversized request rejected',async()=>{const request=new Request(env.SITE_URL,{method:'POST',body:'a'.repeat(70000)});await assert.rejects(readBody(request),e=>e.status===413);});
+test('Invalid JSON rejected',async()=>{const request=new Request(env.SITE_URL,{method:'POST',body:'not json'});await assert.rejects(readBody(request),e=>e.status===400);});
